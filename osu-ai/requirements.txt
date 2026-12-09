@@ -1,0 +1,4 @@
+numpy>=1.24
+osrparse>=7.0
+# torch: install the CUDA build for your GPU from https://pytorch.org/get-started/locally/
+torch>=2.2

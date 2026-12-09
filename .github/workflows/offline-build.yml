@@ -1,0 +1,30 @@
+# Builds a Windows DEBUG build of this fork for running osu-ai replays offline.
+# Debug builds talk to the development server (dev.ppy.sh), not the real one,
+# and keep their data in a separate "osu-development" folder, so your real
+# account and your normal install are never touched.
+name: Offline lazer build (debug)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Publish osu.Desktop (Debug, win-x64, self-contained)
+        run: dotnet publish osu.Desktop -c Debug -r win-x64 --self-contained true -o publish
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: osu-lazer-offline-debug-win-x64
+          path: publish
+          retention-days: 14
