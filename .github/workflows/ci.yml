@@ -1,4 +1,5 @@
-on: [push, pull_request]
+# Fork: only run osu!'s full test suite when started by hand (it takes ~45-60 min).
+on: [workflow_dispatch]
 name: Continuous Integration
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
