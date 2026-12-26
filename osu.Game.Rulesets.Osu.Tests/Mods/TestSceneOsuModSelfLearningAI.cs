@@ -6,12 +6,15 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using osu.Framework.Logging;
+using osu.Framework.Testing;
 using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.ControlPoints;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Objects;
 using osu.Game.Rulesets.Osu.Mods;
 using osu.Game.Rulesets.Osu.Objects;
+using osu.Game.Rulesets.Osu.Replays.SelfLearning;
+using osu.Game.Rulesets.Osu.UI;
 using osuTK;
 
 namespace osu.Game.Rulesets.Osu.Tests.Mods
@@ -26,6 +29,24 @@ namespace osu.Game.Rulesets.Osu.Tests.Mods
 
         [Test]
         public void TestHardRock() => runTest(new OsuModHardRock());
+
+        [Test]
+        public void TestUntrainedCommentsOnMisses() => CreateModTest(new ModTestData
+        {
+            Autoplay = false,
+            Mod = new OsuModSelfLearningAI { Stage = { Value = SelfLearningStage.Untrained } },
+            CreateBeatmap = CreateBeatmap,
+            PassCondition = () => Player.ChildrenOfType<SelfLearningCommentDisplay>().SingleOrDefault()?.CurrentComment.Length > 0
+        });
+
+        [Test]
+        public void TestCommentsCanBeDisabled() => CreateModTest(new ModTestData
+        {
+            Autoplay = false,
+            Mod = new OsuModSelfLearningAI { Stage = { Value = SelfLearningStage.Untrained }, Comments = { Value = false } },
+            CreateBeatmap = CreateBeatmap,
+            PassCondition = () => Player.Results.Any(r => !r.IsHit) && !Player.ChildrenOfType<SelfLearningCommentDisplay>().Any()
+        });
 
         private void runTest(params Mod[] extraMods) => CreateModTest(new ModTestData
         {

@@ -87,6 +87,35 @@ namespace osu.Game.Rulesets.Osu.Tests
         }
 
         [Test]
+        public void TestCommentatorIsReadableAndDoesNotRepeatItself([Values] SelfLearningStage stage)
+        {
+            var commentator = new SelfLearningCommentator(stage, 1);
+            string? previous = null;
+            int comments = 0;
+
+            for (int i = 0; i < 2000; i++)
+            {
+                if (i % 7 == 0)
+                {
+                    for (int j = 0; j < i % 90; j++)
+                        commentator.OnHit();
+                }
+
+                string? comment = commentator.OnMiss((SelfLearningMissKind)(i % 3), i * 1000);
+                if (comment == null)
+                    continue;
+
+                comments++;
+                Assert.That(comment, Does.Not.Contain("{"));
+                Assert.That(comment, Is.Not.EqualTo(previous));
+                Assert.That(comment.Length, Is.LessThan(80));
+                previous = comment;
+            }
+
+            Assert.That(comments, Is.InRange(500, 1500));
+        }
+
+        [Test]
         public void TestIsNeverTreatedAsUserPlay()
         {
             var mod = new OsuModSelfLearningAI();

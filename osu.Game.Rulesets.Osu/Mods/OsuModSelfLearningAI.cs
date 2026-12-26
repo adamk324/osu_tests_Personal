@@ -10,7 +10,10 @@ using osu.Framework.Localisation;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.Osu.Objects;
 using osu.Game.Rulesets.Osu.Replays.SelfLearning;
+using osu.Game.Rulesets.Osu.UI;
+using osu.Game.Rulesets.UI;
 
 namespace osu.Game.Rulesets.Osu.Mods
 {
@@ -18,7 +21,7 @@ namespace osu.Game.Rulesets.Osu.Mods
     /// Watch a neural network that taught itself to play. As with all <see cref="ModAutoplay"/>s, the result is a
     /// replay which is not user-playable, never submitted and not available in multiplayer.
     /// </summary>
-    public class OsuModSelfLearningAI : ModAutoplay
+    public class OsuModSelfLearningAI : ModAutoplay, IApplicableToDrawableRuleset<OsuHitObject>
     {
         public override string Name => "Self-learning AI";
         public override string Acronym => "AI";
@@ -28,11 +31,26 @@ namespace osu.Game.Rulesets.Osu.Mods
         [SettingSource("Stage", "How far into its training the AI is.")]
         public Bindable<SelfLearningStage> Stage { get; } = new Bindable<SelfLearningStage>(SelfLearningStage.Master);
 
+        [SettingSource("Comment on misses", "The AI says what it thinks about its misses. Contains swearing.")]
+        public BindableBool Comments { get; } = new BindableBool(true);
+
         public override Type[] IncompatibleMods => base.IncompatibleMods.Concat(new[]
         {
             typeof(OsuModAutoplay), typeof(OsuModMagnetised), typeof(OsuModRepel), typeof(OsuModAutopilot), typeof(OsuModSpunOut),
             typeof(OsuModAlternate), typeof(OsuModSingleTap), typeof(OsuModWiggle), typeof(OsuModDepth), typeof(ModTimeRamp)
         }).ToArray();
+
+        public void ApplyToDrawableRuleset(DrawableRuleset<OsuHitObject> drawableRuleset)
+        {
+            if (!Comments.Value)
+                return;
+
+            drawableRuleset.Overlays.Add(new SelfLearningCommentDisplay(drawableRuleset, Stage.Value)
+            {
+                // stay readable when combined with flashlight.
+                Depth = float.NegativeInfinity
+            });
+        }
 
         public override ModReplayData CreateReplayData(IBeatmap beatmap, IReadOnlyList<Mod> mods)
             => new ModReplayData(new SelfLearningAutoGenerator(beatmap, mods, SelfLearningNetwork.Load(Stage.Value), Stage.Value == SelfLearningStage.Untrained).Generate(), new ModCreatedUser { Username = $"Self-learning AI ({Stage.Value})" });
