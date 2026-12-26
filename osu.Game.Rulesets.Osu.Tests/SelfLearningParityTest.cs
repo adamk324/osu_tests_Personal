@@ -29,7 +29,8 @@ namespace osu.Game.Rulesets.Osu.Tests
             simulator.Run();
 
             // the trainer records the end of each 16 ms step; key changes and break skips add frames in between.
-            var byTime = simulator.Frames.GroupBy(f => System.Math.Round(f.Time, 2)).ToDictionary(g => g.Key, g => g.Last());
+            // a key change at the very start of a step shares its time with the end of the previous step, which comes first.
+            var byTime = simulator.Frames.GroupBy(f => System.Math.Round(f.Time, 2)).ToDictionary(g => g.Key, g => g.First());
 
             foreach (double[] expected in fixture.Frames)
             {
