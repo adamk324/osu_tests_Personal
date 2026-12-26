@@ -35,6 +35,6 @@ namespace osu.Game.Rulesets.Osu.Mods
         }).ToArray();
 
         public override ModReplayData CreateReplayData(IBeatmap beatmap, IReadOnlyList<Mod> mods)
-            => new ModReplayData(new SelfLearningAutoGenerator(beatmap, mods, SelfLearningNetwork.Load(Stage.Value)).Generate(), new ModCreatedUser { Username = $"Self-learning AI ({Stage.Value})" });
+            => new ModReplayData(new SelfLearningAutoGenerator(beatmap, mods, SelfLearningNetwork.Load(Stage.Value), Stage.Value == SelfLearningStage.Untrained).Generate(), new ModCreatedUser { Username = $"Self-learning AI ({Stage.Value})" });
     }
 }

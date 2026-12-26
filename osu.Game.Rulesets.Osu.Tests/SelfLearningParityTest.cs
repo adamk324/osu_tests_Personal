@@ -57,6 +57,36 @@ namespace osu.Game.Rulesets.Osu.Tests
         }
 
         [Test]
+        public void TestLongDenseMapUsesLittleMemory()
+        {
+            var random = new System.Random(1);
+            var objects = Enumerable.Range(0, 5000).Select(i => new SelfLearningObject
+            {
+                Kind = i % 3 == 2 ? SelfLearningObjectKind.Slider : SelfLearningObjectKind.Circle,
+                StartTime = i * 70,
+                // sliders deliberately overlap the objects after them.
+                EndTime = i * 70 + (i % 3 == 2 ? 300 : 0),
+                Position = new Vector2(random.Next(512), random.Next(384)),
+                Path = new[] { new Vector2(100, 100), new Vector2(400, 300) },
+                Spans = 30,
+                Checkpoints = i % 3 == 2 ? new double[] { i * 70 + 150, i * 70 + 264 } : [],
+            }).ToArray();
+            var map = new SelfLearningMap { Objects = objects, Radius = 36, GreatWindow = 20, OkWindow = 60, MehWindow = 100, Preempt = 450, SpinsPerSecond = 3.75 };
+
+            foreach (bool explore in new[] { false, true })
+            {
+                long before = System.GC.GetTotalMemory(true);
+                var simulator = new SelfLearningSimulator(map, SelfLearningNetwork.LoadBuiltIn(SelfLearningStage.Master), explore: explore);
+                simulator.Run();
+                long used = System.GC.GetTotalMemory(true) - before;
+
+                Assert.That(simulator.Hits + simulator.Misses, Is.EqualTo(objects.Length));
+                Assert.That(used, Is.LessThan(20_000_000));
+                System.GC.KeepAlive(simulator);
+            }
+        }
+
+        [Test]
         public void TestIsNeverTreatedAsUserPlay()
         {
             var mod = new OsuModSelfLearningAI();

@@ -8,6 +8,11 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
     /// </summary>
     public enum SelfLearningStage
     {
+        /// <summary>
+        /// Never trained. Acts at random, exactly as the policy does on its very first training attempt.
+        /// </summary>
+        Untrained,
+
         Beginner,
         Novice,
         Intermediate,

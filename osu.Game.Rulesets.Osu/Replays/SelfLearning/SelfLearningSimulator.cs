@@ -45,6 +45,10 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
         private readonly SelfLearningMap map;
         private readonly SelfLearningObject[] objects;
         private readonly SelfLearningNetwork network;
+        // how widely an untrained policy explores (the trainer's initial standard deviations)
+        private static readonly double[] exploration = { Math.Exp(-1), Math.Exp(-1), Math.Exp(-0.5) };
+
+        private readonly Random? explorationRandom;
         private readonly float[] observation = new float[OBSERVATION_SIZE];
 
         // cursor and key
@@ -58,11 +62,12 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
         private bool headHit, tracking;
         private double spin, netRotation, lastError, result0, result1, result2;
 
-        public SelfLearningSimulator(SelfLearningMap map, SelfLearningNetwork network, Vector2? startPosition = null)
+        public SelfLearningSimulator(SelfLearningMap map, SelfLearningNetwork network, Vector2? startPosition = null, bool explore = false)
         {
             this.map = map;
             this.network = network;
             objects = map.Objects;
+            explorationRandom = explore ? new Random(1) : null;
 
             x = startPosition?.X ?? centre_x;
             y = startPosition?.Y ?? centre_y;
@@ -89,12 +94,29 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
             while (!finished && time < limit)
             {
                 observe();
-                step(network.Evaluate(observation));
+                float[] action = network.Evaluate(observation);
+                if (explorationRandom != null)
+                    addExploration(action, explorationRandom);
+                step(action);
             }
 
             held = false;
             time += step_length;
             addFrame();
+        }
+
+        /// <summary>
+        /// Samples an action the way the trainer does, instead of using the most likely one.
+        /// </summary>
+        private static void addExploration(float[] action, Random random)
+        {
+            for (int i = 0; i < exploration.Length; i++)
+            {
+                double normal = Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) * Math.Cos(2 * Math.PI * random.NextDouble());
+                action[i] += (float)(normal * exploration[i]);
+            }
+
+            action[3] = random.NextDouble() < 1 / (1 + Math.Exp(-action[3])) ? 1 : -1;
         }
 
         private void addFrame() => Frames.Add(new Frame(time, new Vector2((float)x, (float)y), held));

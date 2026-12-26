@@ -24,11 +24,13 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
         private const double tail_leniency = 36;
 
         private readonly SelfLearningNetwork network;
+        private readonly bool explore;
 
-        public SelfLearningAutoGenerator(IBeatmap beatmap, IReadOnlyList<Mod> mods, SelfLearningNetwork network)
+        public SelfLearningAutoGenerator(IBeatmap beatmap, IReadOnlyList<Mod> mods, SelfLearningNetwork network, bool explore = false)
             : base(beatmap, mods)
         {
             this.network = network;
+            this.explore = explore;
         }
 
         public override Replay Generate()
@@ -39,7 +41,7 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
             // mods with a changing rate are marked incompatible, so one value holds for the whole map.
             double rate = ApplyModsToRate(Beatmap.HitObjects[0].StartTime, 1);
 
-            var simulator = new SelfLearningSimulator(createMap(rate), network);
+            var simulator = new SelfLearningSimulator(createMap(rate), network, explore: explore);
             simulator.Run();
 
             // the policy uses a single key. alternate the displayed button on each press.
