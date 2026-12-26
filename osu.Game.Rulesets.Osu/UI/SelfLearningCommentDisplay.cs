@@ -58,6 +58,8 @@ namespace osu.Game.Rulesets.Osu.UI
             Masking = true;
             CornerRadius = 10;
             Alpha = 0;
+            // replies from the model are scheduled while hidden, which requires being updated.
+            AlwaysPresent = true;
 
             InternalChildren = new Drawable[]
             {
