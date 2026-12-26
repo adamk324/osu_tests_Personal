@@ -45,7 +45,9 @@ namespace osu.Game.Rulesets.Osu.Mods
             if (!Comments.Value)
                 return;
 
-            drawableRuleset.Overlays.Add(new SelfLearningCommentDisplay(drawableRuleset, Stage.Value)
+            var metadata = drawableRuleset.Beatmap.Metadata;
+
+            drawableRuleset.Overlays.Add(new SelfLearningCommentDisplay(drawableRuleset, Stage.Value, $"{metadata.Artist} - {metadata.Title}")
             {
                 // stay readable when combined with flashlight.
                 Depth = float.NegativeInfinity

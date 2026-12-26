@@ -1,6 +1,8 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using System.Threading;
+using System.Threading.Tasks;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
@@ -30,12 +32,19 @@ namespace osu.Game.Rulesets.Osu.UI
         private readonly DrawableRuleset drawableRuleset;
         private readonly SelfLearningCommentator commentator;
 
+        private readonly SelfLearningVoice voice;
+        private readonly CancellationTokenSource disposal = new CancellationTokenSource();
+
+        private volatile bool voiceAvailable;
+        private int lastRequest;
+
         private OsuSpriteText text = null!;
 
-        public SelfLearningCommentDisplay(DrawableRuleset drawableRuleset, SelfLearningStage stage)
+        public SelfLearningCommentDisplay(DrawableRuleset drawableRuleset, SelfLearningStage stage, string map)
         {
             this.drawableRuleset = drawableRuleset;
             commentator = new SelfLearningCommentator(stage);
+            voice = new SelfLearningVoice(stage, map);
         }
 
         [BackgroundDependencyLoader]
@@ -72,7 +81,12 @@ namespace osu.Game.Rulesets.Osu.UI
                             Font = OsuFont.GetFont(size: 24, weight: FontWeight.Bold),
                             Colour = colours.Yellow,
                         },
-                        text = new OsuSpriteText { Font = OsuFont.GetFont(size: 24, weight: FontWeight.SemiBold) },
+                        text = new OsuSpriteText
+                        {
+                            Font = OsuFont.GetFont(size: 24, weight: FontWeight.SemiBold),
+                            MaxWidth = 1100,
+                            Truncate = true,
+                        },
                     }
                 }
             };
@@ -84,6 +98,9 @@ namespace osu.Game.Rulesets.Osu.UI
 
             drawableRuleset.NewResult += onNewResult;
             drawableRuleset.RevertResult += onRevertResult;
+
+            // checked once per play: without a model running, the written lines are shown with no delay.
+            Task.Run(async () => voiceAvailable = await voice.IsAvailableAsync(disposal.Token).ConfigureAwait(false));
         }
 
         private void onNewResult(JudgementResult result)
@@ -94,14 +111,43 @@ namespace osu.Game.Rulesets.Osu.UI
             {
                 string? comment = commentator.OnMiss(getKind(result.HitObject), result.HitObject.GetEndTime());
                 if (comment != null)
-                    show(comment);
+                    say(comment);
             }
         }
 
         private void onRevertResult(JudgementResult result)
         {
+            lastRequest++;
             commentator.Reset();
             this.FadeOut(100);
+        }
+
+        /// <summary>
+        /// Shows what the language model says, or <paramref name="writtenLine"/> if it is not running or too slow.
+        /// </summary>
+        private void say(string writtenLine)
+        {
+            int request = ++lastRequest;
+
+            if (!voiceAvailable)
+            {
+                show(writtenLine);
+                return;
+            }
+
+            string situation = commentator.Situation;
+
+            Task.Run(async () =>
+            {
+                string? generated = await voice.CommentAsync(situation, disposal.Token).ConfigureAwait(false);
+
+                Schedule(() =>
+                {
+                    // a newer miss or a seek has made this one outdated.
+                    if (request == lastRequest)
+                        show(generated ?? writtenLine);
+                });
+            });
         }
 
         private static SelfLearningMissKind getKind(HitObject hitObject)
@@ -131,6 +177,7 @@ namespace osu.Game.Rulesets.Osu.UI
 
         protected override void Dispose(bool isDisposing)
         {
+            disposal.Cancel();
             base.Dispose(isDisposing);
 
             drawableRuleset.NewResult -= onNewResult;

@@ -168,9 +168,14 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
             "Cosmic ray. Had to be a cosmic ray.",
         };
 
+        /// <summary>A plain description of the last commented miss, for <see cref="SelfLearningVoice"/>.</summary>
+        public string Situation { get; private set; } = string.Empty;
+
         private readonly SelfLearningStage stage;
         private readonly Random random;
         private readonly Dictionary<string[], Queue<string>> unused = new Dictionary<string[], Queue<string>>();
+
+        private readonly Dictionary<string[], string> lastLines = new Dictionary<string[], string>();
 
         private double lastCommentTime = double.NegativeInfinity;
         private int combo, streak, misses, nextMilestone = milestone;
@@ -210,6 +215,7 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
                 return null;
 
             lastCommentTime = time;
+            Situation = describe(kind, lostCombo);
 
             if (lostCombo >= big_combo)
                 return pick(lost_combo, lostCombo);
@@ -233,6 +239,18 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
                 return pick(slider_part, 0);
 
             return pick(random.Next(2) == 0 ? linesForStage() : any_miss, 0);
+        }
+
+        private string describe(SelfLearningMissKind kind, int lostCombo)
+        {
+            string what = kind == SelfLearningMissKind.Spinner ? "You failed a spinner." : kind == SelfLearningMissKind.SliderPart ? "You dropped a slider." : "You missed a circle.";
+
+            if (lostCombo >= big_combo)
+                what += $" It destroyed your {lostCombo} combo.";
+            if (streak > 1)
+                what += $" That is {streak} misses in a row.";
+
+            return $"{what} Total misses so far: {misses}.";
         }
 
         private string[] linesForStage()
@@ -263,10 +281,14 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
             {
                 string[] shuffled = (string[])lines.Clone();
                 random.Shuffle(shuffled);
+                // do not start the new round with the line that ended the last one.
+                if (lastLines.TryGetValue(lines, out string? last) && shuffled[0] == last)
+                    (shuffled[0], shuffled[^1]) = (shuffled[^1], shuffled[0]);
                 unused[lines] = queue = new Queue<string>(shuffled);
             }
 
-            return queue.Dequeue().Replace("{0}", number.ToString());
+            string line = lastLines[lines] = queue.Dequeue();
+            return line.Replace("{0}", number.ToString());
         }
     }
 }
