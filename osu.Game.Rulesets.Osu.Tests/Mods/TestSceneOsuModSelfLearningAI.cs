@@ -40,7 +40,8 @@ namespace osu.Game.Rulesets.Osu.Tests.Mods
 
                 var score = Player.ScoreProcessor;
                 Logger.Log($"AI result: {score.Accuracy.Value:P2}, {string.Join(", ", score.Statistics.Select(s => $"{s.Key} {s.Value}"))}", level: LogLevel.Important);
-                return score.Accuracy.Value > 0.9;
+                // one mistake is allowed, but the spinner has to be cleared.
+                return score.Accuracy.Value > 0.9 && Player.Results.Any(r => r.HitObject is Spinner && r.IsHit);
             }
         });
 

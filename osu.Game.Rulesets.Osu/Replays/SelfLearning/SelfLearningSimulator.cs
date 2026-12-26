@@ -56,7 +56,7 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
         private int body = -1;
         private int checkpoint, checkpointsHit, combo, strayClicks;
         private bool headHit, tracking;
-        private double spin, lastError, result0, result1, result2;
+        private double spin, netRotation, lastError, result0, result1, result2;
 
         public SelfLearningSimulator(SelfLearningMap map, SelfLearningNetwork network, Vector2? startPosition = null)
         {
@@ -315,7 +315,7 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
                     double need = Math.Floor((o.EndTime - o.StartTime) / 1000 * map.SpinsPerSecond);
                     double progress = need <= 0 ? 1 : spin / (2 * Math.PI) / need;
                     current++;
-                    spin = 0;
+                    spin = netRotation = 0;
                     record(progress >= 1 ? 1 : progress > 0.9 ? 100 / 300.0 : progress > 0.75 ? 50 / 300.0 : 0);
                     spinFrom = to;
                 }
@@ -335,8 +335,10 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
                 return;
 
             double delta = Math.Atan2(toY - centre_y, toX - centre_x) - Math.Atan2(fromY - centre_y, fromX - centre_x);
-            delta = Math.Abs(Math.IEEERemainder(delta, 2 * Math.PI)) * (b - a) / (to - from);
-            spin += Math.Min(delta, max_spin * (b - a));
+            delta = Math.IEEERemainder(delta, 2 * Math.PI) * (b - a) / (to - from);
+            netRotation += clamp(delta, max_spin * (b - a));
+            // only turning further than ever before counts, so wiggling back and forth earns nothing.
+            spin = Math.Max(spin, Math.Abs(netRotation));
         }
 
         private void click(double t, double cursorX, double cursorY)
@@ -471,7 +473,7 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
 
                 if (next.Kind == SelfLearningObjectKind.Spinner)
                 {
-                    double need = Math.Max(Math.Floor(o[k + 18] * map.SpinsPerSecond), 1) * 2 * Math.PI;
+                    double need = Math.Max(Math.Floor((next.EndTime - next.StartTime) / 1000 * map.SpinsPerSecond), 1) * 2 * Math.PI;
                     o[k + 19] = q == 0 ? (float)Math.Min(spin / need, 1.5) : 0;
                     o[k + 20] = wait <= 0 ? 1 : 0;
                 }
