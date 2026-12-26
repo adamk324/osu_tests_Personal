@@ -28,7 +28,7 @@ namespace osu.Game.Rulesets.Osu.Mods
         public override IconUsage? Icon => FontAwesome.Solid.Brain;
         public override LocalisableString Description => "Watch a neural network that taught itself to play. Unlike autoplay, it can miss.";
 
-        [SettingSource("Stage", "How far into its training the AI is.")]
+        [SettingSource("Stage", "How far into its training the AI is. Learning improves as you play it.")]
         public Bindable<SelfLearningStage> Stage { get; } = new Bindable<SelfLearningStage>(SelfLearningStage.Master);
 
         [SettingSource("Comment on misses", "The AI says what it thinks about its misses. Contains swearing.")]
@@ -55,6 +55,14 @@ namespace osu.Game.Rulesets.Osu.Mods
         }
 
         public override ModReplayData CreateReplayData(IBeatmap beatmap, IReadOnlyList<Mod> mods)
-            => new ModReplayData(new SelfLearningAutoGenerator(beatmap, mods, SelfLearningNetwork.Load(Stage.Value), Stage.Value == SelfLearningStage.Untrained).Generate(), new ModCreatedUser { Username = $"Self-learning AI ({Stage.Value})" });
+        {
+            var stage = Stage.Value;
+
+            if (stage == SelfLearningStage.Learning)
+                new SelfLearningProgress().RecordPlay(beatmap.BeatmapInfo);
+
+            var generator = new SelfLearningAutoGenerator(beatmap, mods, SelfLearningNetwork.Load(stage), stage == SelfLearningStage.Untrained);
+            return new ModReplayData(generator.Generate(), new ModCreatedUser { Username = $"Self-learning AI ({stage})" });
+        }
     }
 }

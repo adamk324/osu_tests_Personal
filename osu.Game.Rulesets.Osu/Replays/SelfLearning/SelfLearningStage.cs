@@ -17,6 +17,11 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
         Novice,
         Intermediate,
         Advanced,
-        Master
+        Master,
+
+        /// <summary>
+        /// Starts as <see cref="Novice"/> and improves the more it is played, while the trainer is in use.
+        /// </summary>
+        Learning
     }
 }

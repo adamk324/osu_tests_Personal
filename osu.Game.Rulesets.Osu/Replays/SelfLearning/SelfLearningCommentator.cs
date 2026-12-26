@@ -262,6 +262,7 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
 
                 case SelfLearningStage.Beginner:
                 case SelfLearningStage.Novice:
+                case SelfLearningStage.Learning:
                     return learning;
 
                 case SelfLearningStage.Master:

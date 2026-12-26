@@ -62,6 +62,9 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
 
         public static SelfLearningNetwork Load(SelfLearningStage stage)
         {
+            if (stage == SelfLearningStage.Learning)
+                return new SelfLearningProgress().LoadNetwork();
+
             string path = Path.Combine(AppContext.BaseDirectory, OVERRIDE_FILENAME);
 
             if (stage == SelfLearningStage.Master && File.Exists(path))

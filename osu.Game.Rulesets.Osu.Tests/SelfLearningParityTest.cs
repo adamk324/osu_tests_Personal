@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using NUnit.Framework;
+using osu.Game.Beatmaps;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Osu.Mods;
 using osu.Game.Rulesets.Osu.Replays.SelfLearning;
@@ -113,6 +114,48 @@ namespace osu.Game.Rulesets.Osu.Tests
             }
 
             Assert.That(comments, Is.InRange(500, 1500));
+        }
+
+        [Test]
+        public void TestLearningStageUsesTheTrainersFolder()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            var progress = new SelfLearningProgress(directory);
+            var beatmap = new BeatmapInfo { MD5Hash = new string('a', 32), Hash = new string('b', 64) };
+            float[] observation = Enumerable.Range(0, SelfLearningSimulator.OBSERVATION_SIZE).Select(i => i % 5 * 0.2f).ToArray();
+
+            float[] evaluate(SelfLearningNetwork network) => network.Evaluate(observation).ToArray();
+            float[] novice = evaluate(SelfLearningNetwork.LoadBuiltIn(SelfLearningStage.Novice));
+            float[] master = evaluate(SelfLearningNetwork.LoadBuiltIn(SelfLearningStage.Master));
+
+            // without the trainer nothing is written, and Novice is used.
+            progress.RecordPlay(beatmap);
+            Assert.That(Directory.Exists(directory), Is.False);
+            Assert.That(evaluate(progress.LoadNetwork()), Is.EqualTo(novice));
+
+            Directory.CreateDirectory(directory);
+
+            try
+            {
+                progress.RecordPlay(beatmap);
+                progress.RecordPlay(beatmap);
+                progress.RecordPlay(new BeatmapInfo());
+                string line = $"{beatmap.MD5Hash} {beatmap.Hash}\n";
+                Assert.That(File.ReadAllText(Path.Combine(directory, "plays.log")), Is.EqualTo(line + line));
+
+                using (var source = typeof(SelfLearningNetwork).Assembly.GetManifestResourceStream("osu.Game.Rulesets.Osu.Resources.SelfLearning.master.bin")!)
+                using (var target = File.Create(Path.Combine(directory, "policy.bin")))
+                    source.CopyTo(target);
+                Assert.That(evaluate(progress.LoadNetwork()), Is.EqualTo(master));
+
+                // a damaged file must not stop the map from starting.
+                File.WriteAllText(Path.Combine(directory, "policy.bin"), "OSAI");
+                Assert.That(evaluate(progress.LoadNetwork()), Is.EqualTo(novice));
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
         }
 
         [Test]

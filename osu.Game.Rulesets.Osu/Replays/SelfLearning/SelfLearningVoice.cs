@@ -70,6 +70,7 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
 
                 case SelfLearningStage.Beginner:
                 case SelfLearningStage.Novice:
+                case SelfLearningStage.Learning:
                     return ["I peaked at the tutorial.", "I'm learning, damn it!"];
 
                 case SelfLearningStage.Master:
@@ -90,6 +91,9 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
                 case SelfLearningStage.Beginner:
                 case SelfLearningStage.Novice:
                     return "You have trained for two minutes. You are terrible and overconfident.";
+
+                case SelfLearningStage.Learning:
+                    return "You are learning from every single play and insist that you are getting better, whatever the evidence.";
 
                 case SelfLearningStage.Master:
                     return "You trained for 300 million steps, almost never miss, and are insufferably arrogant.";
