@@ -6,7 +6,10 @@ using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using NUnit.Framework;
+using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.Osu.Mods;
 using osu.Game.Rulesets.Osu.Replays.SelfLearning;
+using osu.Game.Rulesets.Osu.Tests.Mods;
 using osuTK;
 
 namespace osu.Game.Rulesets.Osu.Tests
@@ -38,6 +41,29 @@ namespace osu.Game.Rulesets.Osu.Tests
 
             Assert.That(simulator.Hits, Is.EqualTo(fixture.Hits));
             Assert.That(simulator.Misses, Is.EqualTo(fixture.Misses));
+        }
+
+        [Test]
+        public void TestEveryStageLoads([Values] SelfLearningStage stage)
+        {
+            var mod = new OsuModSelfLearningAI { Stage = { Value = stage } };
+            var beatmap = new OsuRuleset().CreateBeatmapConverter(TestSceneOsuModSelfLearningAI.CreateBeatmap()).Convert();
+
+            foreach (var h in beatmap.HitObjects)
+                h.ApplyDefaults(beatmap.ControlPointInfo, beatmap.Difficulty);
+
+            Assert.That(mod.CreateReplayData(beatmap, new Mod[] { mod }).Replay.Frames, Has.Count.GreaterThan(100));
+        }
+
+        [Test]
+        public void TestIsNeverTreatedAsUserPlay()
+        {
+            var mod = new OsuModSelfLearningAI();
+            Assert.That(mod.UserPlayable, Is.False);
+            Assert.That(mod.Ranked, Is.False);
+            Assert.That(mod.ValidForMultiplayer, Is.False);
+            // the autoplay shortcut must keep starting the regular autoplay.
+            Assert.That(new OsuRuleset().GetAutoplayMod(), Is.TypeOf<OsuModAutoplay>());
         }
 
         private static Fixture load()

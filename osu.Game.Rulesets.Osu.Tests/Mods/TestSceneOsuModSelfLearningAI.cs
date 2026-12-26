@@ -5,12 +5,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using osu.Framework.Logging;
 using osu.Game.Beatmaps;
+using osu.Game.Beatmaps.ControlPoints;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Objects;
 using osu.Game.Rulesets.Osu.Mods;
 using osu.Game.Rulesets.Osu.Objects;
-using osu.Game.Rulesets.Osu.Replays.SelfLearning;
 using osuTK;
 
 namespace osu.Game.Rulesets.Osu.Tests.Mods
@@ -26,40 +27,24 @@ namespace osu.Game.Rulesets.Osu.Tests.Mods
         [Test]
         public void TestHardRock() => runTest(new OsuModHardRock());
 
-        [Test]
-        public void TestEveryStageLoads([Values] SelfLearningStage stage)
-        {
-            var mod = new OsuModSelfLearningAI { Stage = { Value = stage } };
-            var beatmap = new OsuRuleset().CreateBeatmapConverter(createBeatmap()).Convert();
-
-            foreach (var h in beatmap.HitObjects)
-                h.ApplyDefaults(beatmap.ControlPointInfo, beatmap.Difficulty);
-
-            Assert.That(mod.CreateReplayData(beatmap, new Mod[] { mod }).Replay.Frames, Has.Count.GreaterThan(100));
-        }
-
-        [Test]
-        public void TestIsNeverTreatedAsUserPlay()
-        {
-            var mod = new OsuModSelfLearningAI();
-            Assert.That(mod.UserPlayable, Is.False);
-            Assert.That(mod.Ranked, Is.False);
-            Assert.That(mod.ValidForMultiplayer, Is.False);
-            // the autoplay shortcut must keep starting the regular autoplay.
-            Assert.That(new OsuRuleset().GetAutoplayMod(), Is.TypeOf<OsuModAutoplay>());
-        }
-
         private void runTest(params Mod[] extraMods) => CreateModTest(new ModTestData
         {
             Autoplay = false,
             Mods = extraMods.Append(new OsuModSelfLearningAI()).ToArray(),
-            CreateBeatmap = createBeatmap,
+            CreateBeatmap = CreateBeatmap,
             // judged by actual gameplay, not by the policy's own simulation.
-            PassCondition = () => Player.ScoreProcessor.HasCompleted.Value
-                                  && Player.ScoreProcessor.Accuracy.Value > 0.9
+            PassCondition = () =>
+            {
+                if (!Player.ScoreProcessor.HasCompleted.Value)
+                    return false;
+
+                var score = Player.ScoreProcessor;
+                Logger.Log($"AI result: {score.Accuracy.Value:P2}, {string.Join(", ", score.Statistics.Select(s => $"{s.Key} {s.Value}"))}", level: LogLevel.Important);
+                return score.Accuracy.Value > 0.9;
+            }
         });
 
-        private static IBeatmap createBeatmap()
+        internal static IBeatmap CreateBeatmap()
         {
             var objects = new List<HitObject>();
             var random = new Random(1);
@@ -84,8 +69,13 @@ namespace osu.Game.Rulesets.Osu.Tests.Mods
 
             objects.Add(new Spinner { StartTime = 12000, Duration = 2000, Position = new Vector2(256, 192) });
 
+            // 150 BPM, so that sliders end before the next object starts.
+            var controlPoints = new ControlPointInfo();
+            controlPoints.Add(0, new TimingControlPoint { BeatLength = 400 });
+
             return new Beatmap
             {
+                ControlPointInfo = controlPoints,
                 HitObjects = objects,
                 BeatmapInfo = { Ruleset = new OsuRuleset().RulesetInfo },
                 Difficulty = { CircleSize = 4, OverallDifficulty = 7, ApproachRate = 8 }
