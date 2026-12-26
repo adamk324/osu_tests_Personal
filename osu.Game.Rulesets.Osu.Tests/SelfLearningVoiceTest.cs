@@ -44,6 +44,13 @@ namespace osu.Game.Rulesets.Osu.Tests
         }
 
         [Test]
+        public async Task TestBrokenReplyIsIgnored()
+        {
+            using var server = new FakeServer(18736, FakeServer.BROKEN_REPLY);
+            Assert.That(await new SelfLearningVoice(SelfLearningStage.Master, "map", 18736).CommentAsync("miss", CancellationToken.None), Is.Null);
+        }
+
+        [Test]
         public async Task TestSlowModelIsGivenUpOn()
         {
             using var server = new FakeServer(18735, "too late", 6000);
@@ -52,6 +59,8 @@ namespace osu.Game.Rulesets.Osu.Tests
 
         internal class FakeServer : System.IDisposable
         {
+            public const string BROKEN_REPLY = "\0";
+
             public string LastBody = string.Empty;
 
             private readonly HttpListener listener = new HttpListener();
@@ -62,17 +71,32 @@ namespace osu.Game.Rulesets.Osu.Tests
                 listener.Start();
                 Task.Run(async () =>
                 {
-                    while (listener.IsListening)
+                    try
                     {
-                        var context = await listener.GetContextAsync().ConfigureAwait(false);
-                        using (var reader = new StreamReader(context.Request.InputStream))
-                            LastBody = await reader.ReadToEndAsync().ConfigureAwait(false);
-                        await Task.Delay(delay).ConfigureAwait(false);
-                        byte[] data = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(new { choices = new[] { new { message = new { content = reply } } } }));
-                        await context.Response.OutputStream.WriteAsync(data).ConfigureAwait(false);
-                        context.Response.Close();
+                        while (listener.IsListening)
+                            await answer(reply, delay).ConfigureAwait(false);
+                    }
+                    catch (System.Exception)
+                    {
+                        // closing the listener aborts whatever it was waiting for.
                     }
                 });
+            }
+
+            private async Task answer(string reply, int delay)
+            {
+                var context = await listener.GetContextAsync().ConfigureAwait(false);
+
+                using (var reader = new StreamReader(context.Request.InputStream))
+                    LastBody = await reader.ReadToEndAsync().ConfigureAwait(false);
+
+                await Task.Delay(delay).ConfigureAwait(false);
+
+                byte[] data = reply == BROKEN_REPLY
+                    ? Encoding.UTF8.GetBytes("not json")
+                    : Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(new { choices = new[] { new { message = new { content = reply } } } }));
+                await context.Response.OutputStream.WriteAsync(data).ConfigureAwait(false);
+                context.Response.Close();
             }
 
             public void Dispose() => listener.Close();

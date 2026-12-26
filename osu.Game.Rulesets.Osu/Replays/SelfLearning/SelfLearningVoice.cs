@@ -111,7 +111,7 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
                 using var response = await client.GetAsync($"{baseUrl}/health", timeout.Token).ConfigureAwait(false);
                 return response.IsSuccessStatusCode;
             }
-            catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+            catch (Exception)
             {
                 return false;
             }
@@ -176,8 +176,9 @@ namespace osu.Game.Rulesets.Osu.Replays.SelfLearning
 
                 return comment;
             }
-            catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException)
+            catch (Exception)
             {
+                // the model may be closed at any moment. a missing joke must never disturb gameplay.
                 return null;
             }
         }
