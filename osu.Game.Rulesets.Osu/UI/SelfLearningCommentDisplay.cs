@@ -81,11 +81,10 @@ namespace osu.Game.Rulesets.Osu.UI
                             Font = OsuFont.GetFont(size: 24, weight: FontWeight.Bold),
                             Colour = colours.Yellow,
                         },
-                        text = new OsuSpriteText
+                        text = new TruncatingSpriteText
                         {
                             Font = OsuFont.GetFont(size: 24, weight: FontWeight.SemiBold),
                             MaxWidth = 1100,
-                            Truncate = true,
                         },
                     }
                 }

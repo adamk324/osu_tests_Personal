@@ -50,7 +50,7 @@ namespace osu.Game.Rulesets.Osu.Tests
             Assert.That(await new SelfLearningVoice(SelfLearningStage.Master, "map", 18735).CommentAsync("miss", CancellationToken.None), Is.Null);
         }
 
-        private class FakeServer : System.IDisposable
+        internal class FakeServer : System.IDisposable
         {
             public string LastBody = string.Empty;
 
